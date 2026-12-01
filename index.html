@@ -36,9 +36,10 @@ iframe{width:100%;height:68vh;border:1px solid #ccc;background:#fff}.chk label{f
 let pend=0,bad=false;
 function sync(s){const e=$('sync');e.className='sync '+s;e.querySelector('span').textContent={ing:'Menyinkronkan…',ok:'Tersinkron '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),err:'Gagal sinkron – klik untuk ulangi'}[s]}
 const call=(fn,...a)=>{if(!pend)bad=false;pend++;sync('ing');return new Promise((ok,er)=>google.script.run.withSuccessHandler(r=>{pend--;if(!pend)sync(bad?'err':'ok');ok(JSON.parse(r))}).withFailureHandler(e=>{pend--;bad=true;if(!pend)sync('err');alert(e.message||e);er(e)}).api(fn,a))};
-function syncNow(){if(pend)return;call('init').then(r=>DATA=r).catch(()=>{});if(!$('p-mon').hidden)load()}
-setInterval(()=>{if(!pend&&!document.hidden&&!$('p-mon').hidden&&!$('mv').classList.contains('show'))syncNow()},60000);
-const $=id=>document.getElementById(id);let DATA={pegawai:[],lokasi:[]},cur=null,files=[],nslot=4;
+async function ensureData(force){const fresh=DATA.pegawai.length&&DATA.project&&Date.now()-(+sessionStorage.DT||0)<600000;if(fresh&&!force)return;const p=call('init').then(r=>{DATA=r;sessionStorage.D=JSON.stringify(r);sessionStorage.DT=Date.now()});if(!DATA.pegawai.length||!DATA.project)await p}
+function syncNow(){if(pend)return;if(!$('p-mon').hidden)load();else ensureData(true).catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pend&&!$('p-mon').hidden&&Date.now()-lastLoad>180000)load()});
+const $=id=>document.getElementById(id);let DATA=JSON.parse(sessionStorage.D||'{"pegawai":[],"lokasi":[]}'),LIST=[],CK='',lastLoad=0,cur=null,files=[],nslot=4;
 let tok=sessionStorage.tok||'',user=sessionStorage.usr||'';
 function tutup(i){$(i).classList.remove('show')}
 function go(p){['login','mon','buat'].forEach(x=>{$('p-'+x).hidden=x!=p;$('n-'+x).classList.toggle('on',x==p)});if(p=='login')renderLogin();if(p=='mon')load()}
@@ -48,23 +49,24 @@ async function doLogin(){const r=await call('login',$('u').value,$('p').value);i
 function logout(){tok='';user='';sessionStorage.clear();renderLogin()}
 // ---- monitoring
 (function(){const n=new Date();let h='';for(let i=0;i<12;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1),v=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);h+='<option value="'+v+'">'+d.toLocaleString('id-ID',{month:'long',year:'numeric'})+'</option>'}$('mBln').innerHTML=h;$('mBln').onchange=$('mJns').onchange=load})();
-async function load(){$('tb').innerHTML='<tr><td colspan=6>Memuat…</td></tr>';const t=$('mJns').value,r=await call('list',t,$('mBln').value);
+async function load(){const t=$('mJns').value,ck='L'+t+$('mBln').value;const c=sessionStorage[ck];if(c)draw(t,JSON.parse(c));else $('tb').innerHTML='<tr><td colspan=6>Memuat…</td></tr>';const r=await call('list',t,$('mBln').value);lastLoad=Date.now();sessionStorage[ck]=JSON.stringify(r);if(t==$('mJns').value&&ck=='L'+t+$('mBln').value)draw(t,r)}
+function draw(t,r){LIST=r;CK='L'+t+$('mBln').value;
  $('tb').innerHTML=r.length?r.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+x.no+'</td><td>'+x.nama+'</td><td>'+x.tgl+'</td><td><span class="st '+x.status+'">'+x.status+'</span></td><td><button class="eye" onclick="prev(\''+t+'\','+x.row+')">👁</button></td></tr>').join(''):'<tr><td colspan=6>Tidak ada data</td></tr>'}
 async function prev(t,row){cur={t,row};const r=await call('doc',t,row);cur.status=r.status;if(r.pdf){const u=atob(r.pdf),b=new Uint8Array(u.length);for(let i=0;i<u.length;i++)b[i]=u.charCodeAt(i);$('fr').removeAttribute('srcdoc');$('fr').src=URL.createObjectURL(new Blob([b],{type:'application/pdf'}))}else{$('fr').removeAttribute('src');$('fr').srcdoc=r.html}
  $('bDl').disabled=r.status!='Approved';$('bAp').style.display=(tok&&r.status!='Approved')?'':'none';$('mv').classList.add('show')}
-async function doApprove(){if(!confirm('Approve surat ini?'))return;$('bAp').disabled=true;const r=await call('approve',tok,cur.t,cur.row);$('bAp').disabled=false;if(!r.ok)return alert(r.msg);tutup('mv');load()}
+async function doApprove(){if(!confirm('Approve surat ini?'))return;$('bAp').disabled=true;const r=await call('approve',tok,cur.t,cur.row);$('bAp').disabled=false;if(!r.ok)return alert(r.msg);tutup('mv');LIST.forEach(x=>{if(x.row==cur.row)x.status='Approved'});sessionStorage[CK]=JSON.stringify(LIST);draw(cur.t,LIST)}
 async function doDl(){const r=await call('download',cur.t,cur.row);if(!r.ok)return alert('Belum diapprove');const a=document.createElement('a');a.href='data:application/pdf;base64,'+r.b64;a.download=r.name;a.click()}
 // ---- pengajuan
 const f=(id,l,t='text',v='')=>'<label>'+l+'</label><input id="'+id+'" type="'+t+'" value="'+v+'">';
 const today=()=>new Date().toISOString().slice(0,10);
 function opt(a){return a.map(x=>'<option>'+x+'</option>').join('')}
-async function buka(){if(!DATA.pegawai.length)DATA=await call('init');const t=$('bJns').value;
+async function buka(){await ensureData();const t=$('bJns').value;
  $('frm').innerHTML=t=='nd'?'<div class="card"><h3>Form Nota Dinas</h3><label>Kepada (pilih petugas)</label><div class="chk" id="kp">'+DATA.pegawai.map(p=>'<label><input type="checkbox" value="'+p.nama+'">'+p.nama+'</label>').join('')+'</div>'
  +'<div class="row"><div>'+f('dari','Dari','text','Manager Unit Layanan Manado, Tahuna, Kotamobagu')+'</div><div>'+f('perihal','Perihal','text','Penugasan Khusus')+'</div></div>'
- +f('pekerjaan','Pekerjaan (mis. Pekerjaan Keypoint SCADA)')+'<div class="row"><div><label>Lokasi</label><select id="lokasi">'+opt(DATA.lokasi)+'</select></div><div>'+f('tanggal','Hari/Tanggal','date',today())+'</div></div><br><button class="btn" onclick="kirim(\'nd\')">Kirim Pengajuan</button></div>'
+ +'<label>Project</label><select id="project">'+opt(DATA.project||[])+'</select>'+f('pekerjaan','Pekerjaan (mis. Pekerjaan Keypoint SCADA)')+'<div class="row"><div><label>Lokasi</label><select id="lokasi">'+opt(DATA.lokasi)+'</select></div><div>'+f('tanggal','Hari/Tanggal','date',today())+'</div></div><br><button class="btn" onclick="kirim(\'nd\')">Kirim Pengajuan</button></div>'
  :'<div class="card"><h3>Form SPPD</h3><label>Nama Petugas</label><select id="nama" onchange="fill()"><option value="">-- pilih --</option>'+DATA.pegawai.map(p=>'<option>'+p.nama+'</option>').join('')+'</select>'
  +'<div class="row"><div>'+f('jabatan','Jabatan/Posisi')+'</div><div>'+f('unit','Unit Organisasi')+'</div></div><div class="row"><div>'+f('asal','Tempat Berangkat','text','UP2D SULUTTENGGO')+'</div><div>'+f('tujuan','Tempat Tujuan')+'</div></div>'
- +'<div class="row"><div>'+f('berangkat','Tanggal Berangkat','date',today())+'</div><div>'+f('kembali','Tanggal Kembali','date',today())+'</div></div>'+f('maksud','Maksud Perjalanan Dinas')
+ +'<div class="row"><div>'+f('berangkat','Tanggal Berangkat','date',today())+'</div><div>'+f('kembali','Tanggal Kembali','date',today())+'</div></div>'+f('maksud','Maksud Perjalanan Dinas')+'<label>Project</label><select id="project">'+opt(DATA.project||[])+'</select>'
  +'<h4>Lumpsum</h4><div class="row"><div>'+f('transport','Transportasi Lokal','number',0)+'</div><div>'+f('konsumsi','Konsumsi','number',100000)+'</div></div>'+f('cuci','Cuci Pakaian','number',0)
  +'<h4>Reimburse</h4><div class="row"><div>'+f('tiketPergi','Tiket Pergi','number',0)+'</div><div>'+f('tiketPulang','Tiket Pulang','number',0)+'</div></div><div class="row"><div>'+f('penginapan','Penginapan','number',0)+'</div><div>'+f('ketPenginapan','Keterangan penginapan')+'</div></div>'
  +'<div class="row"><div>'+f('rek','Nomor Rekening')+'</div><div>'+f('bank','Bank')+'</div></div>'
@@ -78,9 +80,9 @@ function addSlot(){if(nslot>=10)return alert('Maksimal 10 file');nslot++;drawSlo
 function take(i,file){if(!file)return;if(!/^image\//.test(file.type))return alert('File harus berupa foto');const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  const u=c.toDataURL('image/jpeg',.82);files[i]={name:file.name.replace(/\.\w+$/,'')+'.jpg',type:'image/jpeg',b64:u.split(',')[1],thumb:u};drawSlots()};im.onerror=()=>alert('Foto tidak bisa dibaca');im.src=URL.createObjectURL(file)}
 async function kirim(t){let d={};
- if(t=='nd'){d={kepada:[...document.querySelectorAll('#kp input:checked')].map(x=>x.value)};['dari','perihal','pekerjaan','lokasi','tanggal'].forEach(k=>d[k]=$(k).value);if(!d.kepada.length||!d.pekerjaan)return alert('Lengkapi data')}
- else{['nama','jabatan','unit','asal','tujuan','berangkat','kembali','maksud','transport','konsumsi','cuci','tiketPergi','tiketPulang','penginapan','ketPenginapan','rek','bank'].forEach(k=>d[k]=$(k).value);
+ if(t=='nd'){d={kepada:[...document.querySelectorAll('#kp input:checked')].map(x=>x.value)};['dari','perihal','project','pekerjaan','lokasi','tanggal'].forEach(k=>d[k]=$(k).value);if(!d.kepada.length||!d.pekerjaan)return alert('Lengkapi data')}
+ else{['nama','project','jabatan','unit','asal','tujuan','berangkat','kembali','maksud','transport','konsumsi','cuci','tiketPergi','tiketPulang','penginapan','ketPenginapan','rek','bank'].forEach(k=>d[k]=$(k).value);
   if(!d.nama||!d.tujuan||!d.maksud)return alert('Lengkapi data');d.files=files.filter(Boolean)}
  const r=await call('submit',t,d);$('mnT').innerHTML='Permohonan '+(t=='nd'?'Nota Dinas':'SPPD')+' nomor<br><b>'+r.nomor+'</b><br>telah dikirim dan menunggu approval.';$('mn').classList.add('show');$('frm').innerHTML=''}
-go('mon');call('init').then(r=>DATA=r);
+go('mon');
 </script></body></html>
