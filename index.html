@@ -50,7 +50,7 @@ function logout(){tok='';user='';sessionStorage.clear();renderLogin()}
 (function(){const n=new Date();let h='';for(let i=0;i<12;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1),v=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);h+='<option value="'+v+'">'+d.toLocaleString('id-ID',{month:'long',year:'numeric'})+'</option>'}$('mBln').innerHTML=h;$('mBln').onchange=$('mJns').onchange=load})();
 async function load(){$('tb').innerHTML='<tr><td colspan=6>Memuat…</td></tr>';const t=$('mJns').value,r=await call('list',t,$('mBln').value);
  $('tb').innerHTML=r.length?r.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+x.no+'</td><td>'+x.nama+'</td><td>'+x.tgl+'</td><td><span class="st '+x.status+'">'+x.status+'</span></td><td><button class="eye" onclick="prev(\''+t+'\','+x.row+')">👁</button></td></tr>').join(''):'<tr><td colspan=6>Tidak ada data</td></tr>'}
-async function prev(t,row){cur={t,row};const r=await call('doc',t,row);cur.status=r.status;$('fr').srcdoc=r.html;
+async function prev(t,row){cur={t,row};const r=await call('doc',t,row);cur.status=r.status;if(r.pdf){const u=atob(r.pdf),b=new Uint8Array(u.length);for(let i=0;i<u.length;i++)b[i]=u.charCodeAt(i);$('fr').removeAttribute('srcdoc');$('fr').src=URL.createObjectURL(new Blob([b],{type:'application/pdf'}))}else{$('fr').removeAttribute('src');$('fr').srcdoc=r.html}
  $('bDl').disabled=r.status!='Approved';$('bAp').style.display=(tok&&r.status!='Approved')?'':'none';$('mv').classList.add('show')}
 async function doApprove(){if(!confirm('Approve surat ini?'))return;$('bAp').disabled=true;const r=await call('approve',tok,cur.t,cur.row);$('bAp').disabled=false;if(!r.ok)return alert(r.msg);tutup('mv');load()}
 async function doDl(){const r=await call('download',cur.t,cur.row);if(!r.ok)return alert('Belum diapprove');const a=document.createElement('a');a.href='data:application/pdf;base64,'+r.b64;a.download=r.name;a.click()}
@@ -68,14 +68,15 @@ async function buka(){if(!DATA.pegawai.length)DATA=await call('init');const t=$(
  +'<h4>Lumpsum</h4><div class="row"><div>'+f('transport','Transportasi Lokal','number',0)+'</div><div>'+f('konsumsi','Konsumsi','number',100000)+'</div></div>'+f('cuci','Cuci Pakaian','number',0)
  +'<h4>Reimburse</h4><div class="row"><div>'+f('tiketPergi','Tiket Pergi','number',0)+'</div><div>'+f('tiketPulang','Tiket Pulang','number',0)+'</div></div><div class="row"><div>'+f('penginapan','Penginapan','number',0)+'</div><div>'+f('ketPenginapan','Keterangan penginapan')+'</div></div>'
  +'<div class="row"><div>'+f('rek','Nomor Rekening')+'</div><div>'+f('bank','Bank')+'</div></div>'
- +'<h4>Upload Eviden (PDF, maks 10)</h4><div class="grid" id="sl"></div><br><button class="btn" style="background:#777" onclick="addSlot()">+ Tambah Kolom</button> <button class="btn" onclick="kirim(\'sp\')">Kirim Pengajuan</button></div>';
+ +'<h4>Upload Foto Eviden (maks 10)</h4><div class="grid" id="sl"></div><br><button class="btn" style="background:#777" onclick="addSlot()">+ Tambah Kolom</button> <button class="btn" onclick="kirim(\'sp\')">Kirim Pengajuan</button></div>';
  files=[];nslot=4;if(t=='sp')drawSlots()}
 function fill(){const p=DATA.pegawai.filter(x=>x.nama==$('nama').value)[0];if(!p)return;['jabatan','unit','rek','bank'].forEach(k=>$(k).value=p[k]||'')}
-function drawSlots(){$('sl').innerHTML='';for(let i=0;i<nslot;i++){const d=document.createElement('div');d.className='slot'+(files[i]?' ok':'');d.id='s'+i;d.innerHTML=files[i]?'📄 '+files[i].name:'Drag &amp; drop PDF di sini<br>atau klik untuk browse';
- const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf';inp.hidden=true;inp.onchange=()=>take(i,inp.files[0]);d.onclick=()=>inp.click();
+function drawSlots(){$('sl').innerHTML='';for(let i=0;i<nslot;i++){const d=document.createElement('div');d.className='slot'+(files[i]?' ok':'');d.id='s'+i;d.innerHTML=files[i]?'<img src="'+files[i].thumb+'" style="max-width:100%;max-height:110px;border-radius:4px"><br>'+files[i].name:'Drag &amp; drop foto di sini<br>atau klik untuk browse';
+ const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.onchange=()=>take(i,inp.files[0]);d.onclick=()=>inp.click();
  d.ondragover=e=>{e.preventDefault();d.classList.add('dr')};d.ondragleave=()=>d.classList.remove('dr');d.ondrop=e=>{e.preventDefault();take(i,e.dataTransfer.files[0])};d.appendChild(inp);$('sl').appendChild(d)}}
 function addSlot(){if(nslot>=10)return alert('Maksimal 10 file');nslot++;drawSlots()}
-function take(i,file){if(!file)return;if(file.type!='application/pdf')return alert('File harus PDF');const r=new FileReader();r.onload=()=>{files[i]={name:file.name,b64:r.result.split(',')[1]};drawSlots()};r.readAsDataURL(file)}
+function take(i,file){if(!file)return;if(!/^image\//.test(file.type))return alert('File harus berupa foto');const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ const u=c.toDataURL('image/jpeg',.82);files[i]={name:file.name.replace(/\.\w+$/,'')+'.jpg',type:'image/jpeg',b64:u.split(',')[1],thumb:u};drawSlots()};im.onerror=()=>alert('Foto tidak bisa dibaca');im.src=URL.createObjectURL(file)}
 async function kirim(t){let d={};
  if(t=='nd'){d={kepada:[...document.querySelectorAll('#kp input:checked')].map(x=>x.value)};['dari','perihal','pekerjaan','lokasi','tanggal'].forEach(k=>d[k]=$(k).value);if(!d.kepada.length||!d.pekerjaan)return alert('Lengkapi data')}
  else{['nama','jabatan','unit','asal','tujuan','berangkat','kembali','maksud','transport','konsumsi','cuci','tiketPergi','tiketPulang','penginapan','ketPenginapan','rek','bank'].forEach(k=>d[k]=$(k).value);
