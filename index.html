@@ -92,20 +92,26 @@ function doDl(){const b=$('bD');b.textContent='Menyiapkan...';b.disabled=true;
  .withFailureHandler(e=>{b.textContent='⬇ Download PDF';b.disabled=false;msg('Gagal',e.message)}).download(cur.id)}
 
 /* form */
-const petOpt=()=>M.pet.map(p=>`<option>${esc(p.nama)}</option>`).join('');
-const common=()=>`<div class="row"><div><label>Pengajuan Dari (Nama Petugas)</label><select id="f_dari">${petOpt()}</select></div>
-<div><label>Project</label><input id="f_project"></div><div><label>Tanggal Surat</label><input id="f_tgl" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
-<label>Perihal</label><input id="f_perihal">`;
-function buildForm(){const j=$('bj').value;let h='<div class="card">';
- if(j=='ND'){h+=`<h3>Form Nota Dinas</h3>${common()}<div class="row"><div><label>Kepada</label><input id="f_kepada"></div><div><label>Lokasi Pekerjaan</label><select id="f_lok">${M.lok.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div></div>
- <label>Uraian</label><textarea id="f_uraian" rows="4"></textarea><label>Petugas yang ditugaskan</label><div class="pet">${M.pet.map(p=>`<label><input type="checkbox" class="pc" value="${esc(p.nama)}">${esc(p.nama)}</label>`).join('')}</div>`}
- else{photos=[null,null,null,null];h+=`<h3>Form SPPD</h3>${common()}<div class="row"><div><label>Tempat Tujuan</label><input id="f_tujuan"></div><div><label>Tanggal Berangkat</label><input id="f_tb" type="date"></div><div><label>Tanggal Kembali</label><input id="f_tk" type="date"></div></div>
- <label>Rincian Biaya</label><div id="bis"></div><button class="btn" onclick="addBi()">+ Tambah Biaya</button> <b style="margin-left:12px">Total: <span id="tot">Rp 0</span></b>
+const opt=(a,ph)=>(ph?`<option value="">${ph}</option>`:'')+a.map(x=>`<option>${esc(x)}</option>`).join('');
+const names=pj=>M.pet.filter(p=>p.project==pj).map(p=>p.nama);
+function addPet(multi){const d=document.createElement('div');d.className='row pr';
+ d.innerHTML=`<div><label>Filter Project</label><select class="pj">${opt(M.projects,'-- Pilih Project --')}</select></div><div><label>Nama Petugas</label><select class="pn"><option value="">-- Pilih project dulu --</option></select></div>${multi&&$('pets').children.length?'<div style="flex:0"><label>&nbsp;</label><button class="btn" onclick="this.closest(\'.pr\').remove()">✕</button></div>':''}`;
+ d.querySelector('.pj').onchange=e=>{d.querySelector('.pn').innerHTML=opt(names(e.target.value),'-- Pilih Nama --')};$('pets').appendChild(d)}
+const pets=()=>[...document.querySelectorAll('#pets .pr')].map(d=>({pj:d.querySelector('.pj').value,pn:d.querySelector('.pn').value})).filter(x=>x.pn);
+function lokChg(){const w=$('f_wil').value;$('f_lok').innerHTML=opt(M.lok.filter(x=>x.w==w).map(x=>x.a),'-- Pilih Nama Asset --')}
+const uniq=a=>a.filter((x,i)=>x&&a.indexOf(x)==i);
+function buildForm(){const j=$('bj').value,today=new Date().toISOString().slice(0,10);let h='<div class="card">';
+ if(j=='ND'){h+=`<h3>Form Nota Dinas</h3><label>Kepada</label><div id="pets"></div><button class="btn" onclick="addPet(1)">+ Tambahkan Petugas</button>
+ <div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
+ <div class="row"><div><label>Wilayah</label><select id="f_wil" onchange="lokChg()">${opt(uniq(M.lok.map(x=>x.w)),'-- Pilih Wilayah --')}</select></div><div><label>Nama Asset (menjadi Lokasi)</label><select id="f_lok"><option value="">-- Pilih wilayah dulu --</option></select></div></div>`}
+ else{photos=[null,null,null,null];h+=`<h3>Form SPPD</h3><div id="pets"></div><div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
+ <div class="row"><div><label>Tempat Tujuan (Nama Asset)</label><select id="f_tujuan">${opt(uniq(M.lok.map(x=>x.a)),'-- Pilih Nama Asset --')}</select></div><div><label>Tanggal Berangkat</label><input id="f_tb" type="date"></div><div><label>Tanggal Kembali</label><input id="f_tk" type="date"></div></div>
+ <label>Rincian Biaya</label><div id="bis"></div><button class="btn" onclick="addBi('Penginapan',1)">+ Tambah Penginapan</button> <b style="margin-left:12px">Total: <span id="tot">Rp 0</span></b>
  <label>Foto Eviden (maks 10)</label><div class="fg" id="fg"></div><button class="btn" id="ap" style="margin-top:8px" onclick="addPh()">+ Tambah Foto</button>`}
  h+=`<div style="margin-top:14px"><button class="btn p" id="ks" onclick="kirim('${j}')">Kirim Pengajuan</button></div></div>`;$('form').innerHTML=h;
- if(j=='SP'){['Transportasi','Uang Makan','Penginapan'].forEach(addBi);drawPh()}}
-function addBi(k){const d=document.createElement('div');d.className='bi';d.innerHTML=`<input placeholder="Keterangan" value="${typeof k=='string'?k:''}"><input type="number" placeholder="Jumlah" oninput="calc()"><button class="btn" onclick="this.parentNode.remove();calc()">✕</button>`;$('bis').appendChild(d)}
-function bis(){return[...document.querySelectorAll('#bis .bi')].map(d=>({ket:d.children[0].value,jumlah:+d.children[1].value||0})).filter(x=>x.ket||x.jumlah)}
+ addPet(j=='ND');if(j=='SP'){addBi('Transportasi');addBi('Uang Makan');addBi('Penginapan');drawPh()}}
+function addBi(k,rem){const d=document.createElement('div');d.className='bi';d.innerHTML=`<input value="${k}" readonly><input type="number" placeholder="Jumlah" oninput="calc()">${rem?'<button class="btn" onclick="this.parentNode.remove();calc()">✕</button>':''}`;$('bis').appendChild(d)}
+function bis(){return[...document.querySelectorAll('#bis .bi')].map(d=>({ket:d.children[0].value,jumlah:+d.children[1].value||0})).filter(x=>x.jumlah)}
 function calc(){$('tot').textContent='Rp '+bis().reduce((a,b)=>a+b.jumlah,0).toLocaleString('id-ID')}
 function addPh(){if(photos.length<10){photos.push(null);drawPh()}}
 function drawPh(){$('fg').innerHTML='';photos.forEach((p,i)=>{const d=document.createElement('div');d.className='dz';
@@ -115,10 +121,12 @@ function drawPh(){$('fg').innerHTML='';photos.forEach((p,i)=>{const d=document.c
  d.ondragover=e=>{e.preventDefault();d.classList.add('hv')};d.ondragleave=()=>d.classList.remove('hv');d.ondrop=e=>{e.preventDefault();take(i,e.dataTransfer.files[0])};$('fg').appendChild(d)});
  $('ap').style.display=photos.length>=10?'none':''}
 function take(i,f){if(!f||f.type.indexOf('image')!=0)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photos[i]=c.toDataURL('image/jpeg',.72);drawPh()};im.src=r.result};r.readAsDataURL(f)}
-function kirim(j){const g=i=>$(i).value.trim(),p={dari:g('f_dari'),project:g('f_project'),tglSurat:g('f_tgl'),perihal:g('f_perihal')};
- if(!p.dari||!p.project||!p.tglSurat||!p.perihal)return msg('Lengkapi data','Pengaju, project, tanggal & perihal wajib diisi.');
- if(j=='ND'){p.kepada=g('f_kepada');p.lokasi=g('f_lok');p.uraian=g('f_uraian');p.petugas=[...document.querySelectorAll('.pc:checked')].map(x=>x.value);if(!p.kepada||!p.petugas.length)return msg('Lengkapi data','Kepada & minimal 1 petugas wajib diisi.')}
- else{p.tujuan=g('f_tujuan');p.tglBerangkat=g('f_tb');p.tglKembali=g('f_tk');p.biaya=bis();p.foto=photos.filter(Boolean);if(!p.tujuan||!p.tglBerangkat||!p.tglKembali)return msg('Lengkapi data','Tujuan dan tanggal berangkat/kembali wajib diisi.')}
+function kirim(j){const g=i=>$(i).value.trim(),ps=pets(),p={tglSurat:g('f_tgl'),perihal:g('f_perihal')};
+ if(!ps.length||!ps[0].pj)return msg('Lengkapi data','Pilih project dan nama petugas.');
+ if(!p.tglSurat||!p.perihal)return msg('Lengkapi data','Tanggal surat dan perihal wajib diisi.');
+ p.project=ps[0].pj;
+ if(j=='ND'){p.kepada=ps.map(x=>x.pn);p.dari=p.kepada.join(', ');p.wilayah=g('f_wil');p.lokasi=g('f_lok');if(!p.lokasi)return msg('Lengkapi data','Pilih wilayah dan nama asset.')}
+ else{p.dari=ps[0].pn;p.tujuan=g('f_tujuan');p.tglBerangkat=g('f_tb');p.tglKembali=g('f_tk');p.biaya=bis();p.foto=photos.filter(Boolean);if(!p.tujuan||!p.tglBerangkat||!p.tglKembali)return msg('Lengkapi data','Tempat tujuan dan tanggal berangkat/kembali wajib diisi.')}
  const b=$('ks');b.disabled=true;b.textContent='Mengirim...';
  run.withSuccessHandler(r=>{b.disabled=false;b.textContent='Kirim Pengajuan';$('form').innerHTML='';msg('Permohonan Surat Terkirim','Nomor surat: '+r.no+'. Status: Waiting approval.');loadList()})
  .withFailureHandler(e=>{b.disabled=false;b.textContent='Kirim Pengajuan';msg('Gagal',e.message)}).submit(j,p)}
