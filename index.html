@@ -102,16 +102,18 @@ function lokChg(){const w=$('f_wil').value;$('f_lok').innerHTML=opt(M.lok.filter
 const uniq=a=>a.filter((x,i)=>x&&a.indexOf(x)==i);
 function buildForm(){const j=$('bj').value,today=new Date().toISOString().slice(0,10);let h='<div class="card">';
  if(j=='ND'){h+=`<h3>Form Nota Dinas</h3><label>Kepada</label><div id="pets"></div><button class="btn" onclick="addPet(1)">+ Tambahkan Petugas</button>
- <div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
+ <div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" onclick="try{this.showPicker()}catch(e){}" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
  <div class="row"><div><label>Wilayah</label><select id="f_wil" onchange="lokChg()">${opt(uniq(M.lok.map(x=>x.w)),'-- Pilih Wilayah --')}</select></div><div><label>Nama Asset (menjadi Lokasi)</label><select id="f_lok"><option value="">-- Pilih wilayah dulu --</option></select></div></div>`}
- else{photos=[null,null,null,null];h+=`<h3>Form SPPD</h3><div id="pets"></div><div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
- <div class="row"><div><label>Tempat Tujuan (Nama Asset)</label><select id="f_tujuan">${opt(uniq(M.lok.map(x=>x.a)),'-- Pilih Nama Asset --')}</select></div><div><label>Tanggal Berangkat</label><input id="f_tb" type="date"></div><div><label>Tanggal Kembali</label><input id="f_tk" type="date"></div></div>
+ else{photos=[null,null,null,null];h+=`<h3>Form SPPD</h3><div id="pets"></div><div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" onclick="try{this.showPicker()}catch(e){}" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
+ <div class="row"><div><label>Wilayah</label><select id="f_wil" onchange="lokChg()">${opt(uniq(M.lok.map(x=>x.w)),'-- Pilih Wilayah --')}</select></div><div><label>Nama Asset (menjadi Tempat Tujuan)</label><select id="f_lok"><option value="">-- Pilih wilayah dulu --</option></select></div></div>
+ <div class="row"><div><label>Tanggal Berangkat</label><input id="f_tb" type="date" onclick="try{this.showPicker()}catch(e){}"></div><div><label>Tanggal Kembali</label><input id="f_tk" type="date" onclick="try{this.showPicker()}catch(e){}"></div></div>
  <label>Rincian Biaya</label><div id="bis"></div><button class="btn" onclick="addBi('Penginapan',1)">+ Tambah Penginapan</button> <b style="margin-left:12px">Total: <span id="tot">Rp 0</span></b>
  <label>Foto Eviden (maks 10)</label><div class="fg" id="fg"></div><button class="btn" id="ap" style="margin-top:8px" onclick="addPh()">+ Tambah Foto</button>`}
  h+=`<div style="margin-top:14px"><button class="btn p" id="ks" onclick="kirim('${j}')">Kirim Pengajuan</button></div></div>`;$('form').innerHTML=h;
  addPet(j=='ND');if(j=='SP'){addBi('Transportasi');addBi('Uang Makan');addBi('Penginapan');drawPh()}}
-function addBi(k,rem){const d=document.createElement('div');d.className='bi';d.innerHTML=`<input value="${k}" readonly><input type="number" placeholder="Jumlah" oninput="calc()">${rem?'<button class="btn" onclick="this.parentNode.remove();calc()">✕</button>':''}`;$('bis').appendChild(d)}
-function bis(){return[...document.querySelectorAll('#bis .bi')].map(d=>({ket:d.children[0].value,jumlah:+d.children[1].value||0})).filter(x=>x.jumlah)}
+function addBi(k,rem){const d=document.createElement('div');d.className='bi';d.innerHTML=`<input value="${k}" readonly><input type="text" inputmode="numeric" placeholder="Ketik nominal (Rp)" oninput="fmtN(this);calc()">${rem?'<button class="btn" onclick="this.parentNode.remove();calc()">✕</button>':''}`;$('bis').appendChild(d)}
+const fmtN=e=>{const v=e.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');e.value=v.replace(/\B(?=(\d{3})+(?!\d))/g,'.')};
+function bis(){return[...document.querySelectorAll('#bis .bi')].map(d=>({ket:d.children[0].value,jumlah:+d.children[1].value.replace(/\D/g,'')||0})).filter(x=>x.jumlah)}
 function calc(){$('tot').textContent='Rp '+bis().reduce((a,b)=>a+b.jumlah,0).toLocaleString('id-ID')}
 function addPh(){if(photos.length<10){photos.push(null);drawPh()}}
 function drawPh(){$('fg').innerHTML='';photos.forEach((p,i)=>{const d=document.createElement('div');d.className='dz';
@@ -126,7 +128,7 @@ function kirim(j){const g=i=>$(i).value.trim(),ps=pets(),p={tglSurat:g('f_tgl'),
  if(!p.tglSurat||!p.perihal)return msg('Lengkapi data','Tanggal surat dan perihal wajib diisi.');
  p.project=ps[0].pj;
  if(j=='ND'){p.kepada=ps.map(x=>x.pn);p.dari=p.kepada.join(', ');p.wilayah=g('f_wil');p.lokasi=g('f_lok');if(!p.lokasi)return msg('Lengkapi data','Pilih wilayah dan nama asset.')}
- else{p.dari=ps[0].pn;p.tujuan=g('f_tujuan');p.tglBerangkat=g('f_tb');p.tglKembali=g('f_tk');p.biaya=bis();p.foto=photos.filter(Boolean);if(!p.tujuan||!p.tglBerangkat||!p.tglKembali)return msg('Lengkapi data','Tempat tujuan dan tanggal berangkat/kembali wajib diisi.')}
+ else{p.dari=ps[0].pn;p.wilayah=g('f_wil');p.tujuan=g('f_lok');p.tglBerangkat=g('f_tb');p.tglKembali=g('f_tk');p.biaya=bis();p.foto=photos.filter(Boolean);if(!p.tujuan||!p.tglBerangkat||!p.tglKembali)return msg('Lengkapi data','Tempat tujuan dan tanggal berangkat/kembali wajib diisi.')}
  const b=$('ks');b.disabled=true;b.textContent='Mengirim...';
  run.withSuccessHandler(r=>{b.disabled=false;b.textContent='Kirim Pengajuan';$('form').innerHTML='';msg('Permohonan Surat Terkirim','Nomor surat: '+r.no+'. Status: Waiting approval.');loadList()})
  .withFailureHandler(e=>{b.disabled=false;b.textContent='Kirim Pengajuan';msg('Gagal',e.message)}).submit(j,p)}
