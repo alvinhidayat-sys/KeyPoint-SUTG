@@ -2,8 +2,13 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px system-ui,Arial,sans-serif;background:#f3f6f8;color:#1c2b33}
 header{background:#17505f;color:#fff;padding:10px 20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-header b{margin-right:auto;font-size:16px}header button{background:transparent;color:#fff;border:1px solid #ffffff55;padding:7px 14px;border-radius:6px;cursor:pointer}
-header button.on{background:#fff;color:#17505f}main{max-width:900px;margin:18px auto;padding:0 14px}
+header b{margin-right:auto;font-size:16px}
+.sync{display:flex;align-items:center;gap:7px;font-size:12px;background:#ffffff1f;padding:5px 12px;border-radius:14px;cursor:pointer;user-select:none}
+.sync i{width:10px;height:10px;border-radius:50%;background:#7CFC9A}.sync.ing i{background:#ffd54a;animation:sp 1s linear infinite;border-radius:2px}.sync.err i{background:#ff6b6b}
+@keyframes sp{to{transform:rotate(360deg)}}
+nav{position:sticky;top:0;z-index:5;display:flex;gap:10px;background:#fff;padding:12px 20px;box-shadow:0 3px 8px #0002;justify-content:center;flex-wrap:wrap}
+nav button{flex:1;max-width:280px;min-width:150px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 10px;font:600 15px system-ui,Arial,sans-serif;color:#17505f;background:#eaf2f5;border:2px solid #d3e2e8;border-radius:10px;cursor:pointer;transition:.15s}
+nav button span{font-size:24px}nav button:hover{background:#dcebf0}nav button.on{background:#17505f;color:#fff;border-color:#17505f;box-shadow:0 4px 10px #17505f55;transform:translateY(-1px)}main{max-width:900px;margin:18px auto;padding:0 14px}
 .card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 1px 4px #0002;margin-bottom:14px}
 label{display:block;font-weight:600;margin:10px 0 3px;font-size:13px}input,select,textarea{width:100%;padding:8px;border:1px solid #b8c4cb;border-radius:6px;font:inherit}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.btn{background:#17505f;color:#fff;border:0;padding:9px 18px;border-radius:6px;cursor:pointer;font:inherit}
@@ -17,7 +22,8 @@ table{width:100%;border-collapse:collapse}th{background:#17505f;color:#fff;text-
 iframe{width:100%;height:68vh;border:1px solid #ccc;background:#fff}.chk label{font-weight:400;display:flex;gap:6px;margin:3px 0}.chk input{width:auto}
 @media(max-width:600px){.row,.bar{grid-template-columns:1fr;display:block}}
 </style></head><body>
-<header><b>⚡ SPPD &amp; Nota Dinas</b><button id="n-login" onclick="go('login')">🔐 Log In Approval</button><button id="n-mon" onclick="go('mon')">📋 Monitoring Surat</button><button id="n-buat" onclick="go('buat')">✍️ Buat Pengajuan</button></header>
+<header><b>⚡ SPPD &amp; Nota Dinas</b><div id="sync" class="sync" onclick="syncNow()" title="Klik untuk sinkron ulang"><i></i><span>Menyinkronkan…</span></div></header>
+<nav><button id="n-login" onclick="go('login')"><span>🔐</span>Log In Approval</button><button id="n-mon" onclick="go('mon')"><span>📋</span>Monitoring Surat</button><button id="n-buat" onclick="go('buat')"><span>✍️</span>Buat Pengajuan</button></nav>
 <main>
 <section id="p-login" class="card" hidden><h3>Log In Otorisasi Approval</h3><div id="lg"></div></section>
 <section id="p-mon" hidden><div class="card bar"><div><label>Bulan</label><select id="mBln"></select></div><div><label>Jenis</label><select id="mJns"><option value="nd">Nota Dinas</option><option value="sp">SPPD</option></select></div></div>
@@ -27,7 +33,11 @@ iframe{width:100%;height:68vh;border:1px solid #ccc;background:#fff}.chk label{f
 <div class="modal" id="mv"><div class="box"><iframe id="fr"></iframe><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn g" id="bAp" onclick="doApprove()">✔ Approve</button><button class="btn" id="bDl" onclick="doDl()">⬇ Download PDF</button><button class="btn" style="background:#777" onclick="tutup('mv')">Tutup</button></div></div></div>
 <div class="modal" id="mn"><div class="box" style="width:420px;text-align:center"><h3>✅ Permohonan Terkirim</h3><p id="mnT"></p><button class="btn" onclick="tutup('mn')">OK</button></div></div>
 <script>
-const call=(fn,...a)=>new Promise((ok,er)=>google.script.run.withSuccessHandler(r=>ok(JSON.parse(r))).withFailureHandler(e=>{alert(e.message||e);er(e)}).api(fn,a));
+let pend=0,bad=false;
+function sync(s){const e=$('sync');e.className='sync '+s;e.querySelector('span').textContent={ing:'Menyinkronkan…',ok:'Tersinkron '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'}),err:'Gagal sinkron – klik untuk ulangi'}[s]}
+const call=(fn,...a)=>{if(!pend)bad=false;pend++;sync('ing');return new Promise((ok,er)=>google.script.run.withSuccessHandler(r=>{pend--;if(!pend)sync(bad?'err':'ok');ok(JSON.parse(r))}).withFailureHandler(e=>{pend--;bad=true;if(!pend)sync('err');alert(e.message||e);er(e)}).api(fn,a))};
+function syncNow(){if(pend)return;call('init').then(r=>DATA=r).catch(()=>{});if(!$('p-mon').hidden)load()}
+setInterval(()=>{if(!pend&&!document.hidden&&!$('p-mon').hidden&&!$('mv').classList.contains('show'))syncNow()},60000);
 const $=id=>document.getElementById(id);let DATA={pegawai:[],lokasi:[]},cur=null,files=[],nslot=4;
 let tok=sessionStorage.tok||'',user=sessionStorage.usr||'';
 function tutup(i){$(i).classList.remove('show')}
