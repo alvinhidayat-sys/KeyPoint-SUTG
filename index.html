@@ -37,6 +37,7 @@ th{background:var(--n);color:#fff;font-size:12px;text-transform:uppercase;letter
 .dz.hv{border-color:var(--b);background:#29a9e022}.dz img{width:100%;height:130px;object-fit:cover}
 .dz .x{position:absolute;top:4px;right:4px;background:#c0392b;color:#fff;border:0;border-radius:50%;width:22px;height:22px;cursor:pointer}
 .bi{display:flex;gap:10px;margin-bottom:8px;align-items:stretch}
+.bh{font-weight:700;background:var(--n);color:#fff;padding:7px 12px;margin:14px 0 8px;font-size:13px;border-radius:3px}.bg{font-weight:700;margin:10px 0 6px;color:var(--t)}.bg small{font-weight:400;color:var(--mut)}.bs{display:flex;justify-content:space-between;background:var(--lb);border:1px solid var(--bd);padding:8px 12px;font-weight:700;margin:8px 0;border-radius:3px}.bs.tot{background:var(--n);color:#fff;border-color:var(--n)}.bl{font-size:12px;color:var(--mut);line-height:1.6;margin:8px 0}.bi input[type=date]{text-align:left}
 .bi .bk{flex:2;padding:9px 12px;background:var(--lb);border:1px solid var(--bd);border-left:4px solid var(--t);border-radius:3px;font-weight:600}
 .bi input{flex:1;text-align:right;font-variant-numeric:tabular-nums}
 .ld{opacity:.6;padding:20px;text-align:center}
@@ -116,14 +117,23 @@ function buildForm(){const j=$('bj').value,today=new Date().toISOString().slice(
  else{photos=[null,null,null,null];h+=`<h3>Form SPPD</h3><div id="pets"></div><div class="row"><div><label>Tanggal Surat</label><input id="f_tgl" type="date" onclick="try{this.showPicker()}catch(e){}" value="${today}"></div></div><label>Perihal</label><input id="f_perihal">
  <div class="row"><div><label>Wilayah</label><select id="f_wil" onchange="lokChg()">${opt(uniq(M.lok.map(x=>x.w)),'-- Pilih Wilayah --')}</select></div><div><label>Nama Asset (menjadi Tempat Tujuan)</label><select id="f_lok"><option value="">-- Pilih wilayah dulu --</option></select></div></div>
  <div class="row"><div><label>Tanggal Berangkat</label><input id="f_tb" type="date" onclick="try{this.showPicker()}catch(e){}"></div><div><label>Tanggal Kembali</label><input id="f_tk" type="date" onclick="try{this.showPicker()}catch(e){}"></div></div>
- <label>Rincian Biaya</label><div id="bis"></div><button class="btn" onclick="addBi('Penginapan',1)">+ Tambah Penginapan</button> <b style="margin-left:12px">Total: <span id="tot">Rp 0</span></b>
+ <label>Rincian Biaya Perjalanan Dinas</label>
+ <div class="bh">a. Lumpsum &mdash; Akomodasi Perjalanan Dinas Umum</div><div id="lump"></div><div class="bs"><span>Jumlah (A)</span><span id="ta">Rp 0</span></div>
+ <div class="bh">b. Reimburse</div><div class="bg">1. Tiket Pesawat/Darat/Laut</div><div id="tkt"></div>
+ <div class="bg">2. Penginapan <small>(tanggal &amp; nominal)</small></div><div id="inap"></div><button class="btn" onclick="addInap(1)">+ Tambah Penginapan</button>
+ <div class="bs"><span>Jumlah (B)</span><span id="tbb">Rp 0</span></div>
+ <div class="bl"><b>Lampiran yang diperlukan:</b> 1. Surat Tugas &nbsp; 2. Invoice Pembelian &nbsp; 3. Tiket Perjalanan &nbsp; 4. Bukti Transfer Pembayaran Lumpsum/Reimburse &nbsp; 5. Forward ke email up.sulawesi1@plnnusadaya.co.id</div>
+ <div class="bs tot"><span>Total Biaya Perjalanan Dinas (A+B)</span><span id="tot">Rp 0</span></div>
  <label>Foto Eviden (maks 10)</label><div class="fg" id="fg"></div><button class="btn" id="ap" style="margin-top:8px" onclick="addPh()">+ Tambah Foto</button>`}
  h+=`<div style="margin-top:14px"><button class="btn p" id="ks" onclick="kirim('${j}')">Kirim Pengajuan</button></div></div>`;$('form').innerHTML=h;
- addPet(j=='ND');if(j=='SP'){addBi('Transportasi');addBi('Uang Makan');addBi('Penginapan');drawPh()}}
-function addBi(k,rem){const d=document.createElement('div');d.className='bi';d.innerHTML=`<div class="bk">${k}</div><input type="text" inputmode="numeric" placeholder="Ketik nominal (Rp)" oninput="fmtN(this);calc()">${rem?'<button class="btn" onclick="this.parentNode.remove();calc()">✕</button>':''}`;$('bis').appendChild(d)}
+ addPet(j=='ND');if(j=='SP'){['Transportasi Lokal','Konsumsi','Cuci Pakaian'].forEach(k=>rowBi('lump',k));['Tiket Pergi','Tiket Pulang'].forEach(k=>rowBi('tkt',k));addInap(0);drawPh()}}
 const fmtN=e=>{const v=e.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');e.value=v.replace(/\B(?=(\d{3})+(?!\d))/g,'.')};
-function bis(){return[...document.querySelectorAll('#bis .bi')].map(d=>({ket:d.children[0].textContent,jumlah:+d.children[1].value.replace(/\D/g,'')||0})).filter(x=>x.jumlah)}
-function calc(){$('tot').textContent='Rp '+bis().reduce((a,b)=>a+b.jumlah,0).toLocaleString('id-ID')}
+const nv=el=>+el.value.replace(/\D/g,'')||0,rpf=n=>'Rp '+n.toLocaleString('id-ID');
+function rowBi(box,k){const d=document.createElement('div');d.className='bi';d.innerHTML=`<div class="bk">${k}</div><input type="text" inputmode="numeric" placeholder="Nominal (Rp)" oninput="fmtN(this);calc()">`;$(box).appendChild(d)}
+function addInap(rem){const d=document.createElement('div');d.className='bi';d.innerHTML=`<input type="date" title="Tanggal menginap" onclick="try{this.showPicker()}catch(e){}"><input type="text" inputmode="numeric" placeholder="Nominal (Rp)" oninput="fmtN(this);calc()">${rem?'<button class="btn" onclick="this.parentNode.remove();calc()">✕</button>':''}`;$('inap').appendChild(d)}
+function biaya(){const rd=b=>[...document.querySelectorAll(b+' .bi')].map(d=>({ket:d.children[0].textContent,jumlah:nv(d.children[1])}));
+ return{lump:rd('#lump'),tiket:rd('#tkt'),inap:[...document.querySelectorAll('#inap .bi')].map(d=>({tgl:d.children[0].value,jumlah:nv(d.children[1])}))}}
+function calc(){const b=biaya(),s=a=>a.reduce((x,y)=>x+y.jumlah,0),A=s(b.lump),B=s(b.tiket)+s(b.inap);$('ta').textContent=rpf(A);$('tbb').textContent=rpf(B);$('tot').textContent=rpf(A+B)}
 function addPh(){if(photos.length<10){photos.push(null);drawPh()}}
 function drawPh(){$('fg').innerHTML='';photos.forEach((p,i)=>{const d=document.createElement('div');d.className='dz';
  d.innerHTML=p?`<img src="${p}"><button class="x">✕</button>`:'Drag & drop foto di sini<br>atau klik untuk browse';
@@ -137,7 +147,7 @@ function kirim(j){const g=i=>$(i).value.trim(),ps=pets(),p={tglSurat:g('f_tgl'),
  if(!p.tglSurat||!p.perihal)return msg('Lengkapi data','Tanggal surat dan perihal wajib diisi.');
  p.project=ps[0].pj;
  if(j=='ND'){p.kepada=ps.map(x=>x.pn);p.dari=p.kepada.join(', ');p.wilayah=g('f_wil');p.lokasi=g('f_lok');if(!p.lokasi)return msg('Lengkapi data','Pilih wilayah dan nama asset.')}
- else{p.dari=ps[0].pn;p.wilayah=g('f_wil');p.tujuan=g('f_lok');p.tglBerangkat=g('f_tb');p.tglKembali=g('f_tk');p.biaya=bis();p.foto=photos.filter(Boolean);if(!p.tujuan||!p.tglBerangkat||!p.tglKembali)return msg('Lengkapi data','Tempat tujuan dan tanggal berangkat/kembali wajib diisi.')}
+ else{p.dari=ps[0].pn;p.wilayah=g('f_wil');p.tujuan=g('f_lok');p.tglBerangkat=g('f_tb');p.tglKembali=g('f_tk');p.rincian=biaya();p.foto=photos.filter(Boolean);if(!p.tujuan||!p.tglBerangkat||!p.tglKembali)return msg('Lengkapi data','Tempat tujuan dan tanggal berangkat/kembali wajib diisi.')}
  const b=$('ks');b.disabled=true;b.textContent='Mengirim...';
  run.withSuccessHandler(r=>{b.disabled=false;b.textContent='Kirim Pengajuan';$('form').innerHTML='';msg('Permohonan Surat Terkirim','Nomor surat: '+r.no+'. Status: Waiting approval.');loadList()})
  .withFailureHandler(e=>{b.disabled=false;b.textContent='Kirim Pengajuan';msg('Gagal',e.message)}).submit(j,p)}
