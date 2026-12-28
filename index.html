@@ -77,7 +77,8 @@ s.innerHTML=b.map(x=>`<option value="${x}">${BLN[x.slice(5)-1]} ${x.slice(0,4)}<
 const d=L.filter(x=>x.bln==v&&(!$(k+'U').value||x.unit==$(k+'U').value)&&(!$(k+'T').value||x.team==$(k+'T').value)&&(!$(k+'N').value||x.nama==$(k+'N').value));
 $(k+'R').innerHTML=d.map(x=>{const st=x.lv>=2?'<span class="st A">Disetujui</span>':`<span class="st" style="background:#fde4e4;color:#c62828">Menunggu Approval ${x.lv+1}</span>`;
 const eye=`<button class="eye" title="Preview" onclick="pv('${x.id}')">👁</button>`;
-const act=k=='mon'?eye+(x.lv<2?`<button class="eye" title="Edit" onclick="edit('${x.id}')">✏️</button>`:`<button class="btn" onclick="dl('${x.id}','SP')">⬇ SPPD</button> <button class="btn" onclick="dl('${x.id}','ND')">⬇ Nota Dinas</button>`):(x.lv<2?'Menunggu persetujuan':`<button class="btn p" onclick="lpj('${x.id}')">${x.lpj?'Upload ulang':'Upload'}</button>`);
+const unduhL=`<button class="btn g" onclick="dlLpj('${x.id}')">⬇ PDF Lengkap (LPJ)</button>`;
+const act=x.lpj?(k=='mon'?eye+' ':'')+unduhL:k=='mon'?eye+(x.lv<2?`<button class="eye" title="Edit" onclick="edit('${x.id}')">✏️</button>`:`<button class="btn" onclick="dl('${x.id}','SP')">⬇ SPPD</button> <button class="btn" onclick="dl('${x.id}','ND')">⬇ Nota Dinas</button>`):(x.lv<2?'Menunggu persetujuan':`<button class="btn p" onclick="lpj('${x.id}')">Upload</button>`);
 return`<tr><td>${esc(x.nama)}</td><td>${esc(x.tujuan)}</td><td>${tg(x.tb)}</td><td>${x.lama} hari</td><td>${st}</td><td>${act}</td></tr>`}).join('')||'<tr><td colspan="6" class="ld">Belum ada data</td></tr>'}
 /* form */
 const LUMP=['Transportasi Lokal','Konsumsi','Cuci Pakaian'],TKT=['Tiket Pergi','Tiket Pulang'];
@@ -110,20 +111,21 @@ p.rincian.lump.forEach((x,i)=>$('l'+i).value=fm(x.jumlah));p.rincian.tiket.forEa
 /* preview, approve, download */
 function pv(id){cur=L.find(x=>x.id==id);op('ovP');$('bA').style.display=usr&&usr.level==cur.lv+1?'':'none';show('SP')}
 function show(k){$('fr').srcdoc='<p>Memuat...</p>';call('preview',cur.id,k).then(h=>$('fr').srcdoc=h).catch(fail)}
-function approve(){const b=$('bA');b.disabled=true;call('approve',tok,cur.id).then(()=>{cl('ovP');load();msg('Approved','Persetujuan tersimpan.')}).catch(fail).finally(()=>b.disabled=false)}
+function approve(){const b=$('bA');b.disabled=true;call('approve',tok,cur.id).then(r=>{cl('ovP');load();msg('Approved',r.lv>=2?`Persetujuan tersimpan.<br><br>No. Nota Dinas: <b>${esc(r.noND)}</b><br>No. SPPD: <b>${esc(r.noSP)}</b>`:'Persetujuan tersimpan.')}).catch(fail).finally(()=>b.disabled=false)}
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function unduh(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));a.download=name;a.click()}
 function dl(id,k){msg('Menyiapkan PDF','Mohon tunggu...');call('pdfs',id,[k]).then(r=>{cl('ovN');unduh(bytes(r[0].b64),r[0].name)}).catch(fail)}
 /* LPJ */
+function dlLpj(id){msg('Menyiapkan PDF','Mohon tunggu...');call('downloadLpj',id).then(r=>{cl('ovN');unduh(bytes(r.b64),r.name)}).catch(fail)}
 function lpj(id){cur=L.find(x=>x.id==id);files=[null,null,null,null];$('li').innerHTML=`<b>${esc(cur.nama)}</b><br>${esc(cur.unit)} / ${esc(cur.team)}<br>${esc(cur.tujuan)}, ${tg(cur.tb)}, ${cur.lama} hari`;slots();op('ovU')}
 function slots(){$('fg').innerHTML='';files.forEach((f,i)=>{const d=document.createElement('label');d.className='dz';d.innerHTML=f?esc(f.name):'Drag & drop foto/PDF<br>atau klik untuk browse';const n=document.createElement('input');n.type='file';n.accept='image/*,application/pdf';n.hidden=true;
 const take=x=>{if(!x)return;if(!/^image\/|^application\/pdf$/.test(x.type))return msg('File ditolak','Hanya foto dan PDF.');files[i]=x;slots()};n.onchange=()=>take(n.files[0]);d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();take(e.dataTransfer.files[0])};d.appendChild(n);$('fg').appendChild(d)});$('ap').style.display=files.length<10?'':'none'}
-async function merge(){const list=files.filter(Boolean);if(!list.length)return msg('Belum ada file','Pilih minimal 1 file.');const b=$('sv');b.disabled=true;b.textContent='Menggabungkan...';
+async function merge(){const list=files.filter(Boolean);if(!list.length)return msg('Belum ada file','Pilih minimal 1 file.');if(!confirm('Setelah disimpan, pengajuan dan LPJ tidak bisa diubah lagi. Lanjutkan?'))return;const b=$('sv');b.disabled=true;b.textContent='Menggabungkan...';
 try{if(!window.PDFLib)throw new Error('Pustaka PDF gagal dimuat, cek internet lalu refresh.');const{PDFDocument}=PDFLib,out=await PDFDocument.create();
 const add=async d=>{const s=await PDFDocument.load(d);(await out.copyPages(s,s.getPageIndices())).forEach(p=>out.addPage(p))};
 for(const x of await call('pdfs',cur.id,['ND','SP']))await add(bytes(x.b64));
 for(const f of list){if(f.type=='application/pdf')await add(await f.arrayBuffer());else{const im=await out.embedJpg(await shrink(f)),s=im.scaleToFit(555,802);out.addPage([595,842]).drawImage(im,{x:(595-s.width)/2,y:(842-s.height)/2,width:s.width,height:s.height})}}
-const u=await out.saveAsBase64();await call('saveLpj',cur.id,u);unduh(bytes(u),'LPJ_'+cur.nama+'.pdf');cl('ovU');load();msg('Tersimpan','File gabungan tersimpan di Drive (folder LPJ) dan diunduh.')}catch(e){fail(e)}b.disabled=false;b.textContent='Simpan'}
+const u=await out.saveAsBase64();const h=await call('saveLpj',cur.id,u);unduh(bytes(u),h.name);cl('ovU');load();msg('Tersimpan','File gabungan tersimpan di Drive (folder LPJ) dan diunduh.')}catch(e){fail(e)}b.disabled=false;b.textContent='Simpan'}
 /* login */
 function setUsr(){$('usr').textContent=usr?'👤 '+usr.nama:'';$('lb').textContent=usr?'Logout':'🔐 Login Approval';$('lb').onclick=usr?()=>{usr=null;tok=sessionStorage.tok='';setUsr()}:()=>op('ovL')}
 function login(){call('login',$('lu').value,$('lp').value).then(r=>{if(!r.ok)return $('le').textContent='Username / password salah';tok=sessionStorage.tok=r.token;usr=r.user;$('lp').value=$('le').textContent='';setUsr();cl('ovL')}).catch(fail)}
