@@ -40,6 +40,7 @@ th{background:var(--n);color:#fff;font-size:12px;text-transform:uppercase;letter
 .bh{font-weight:700;background:var(--n);color:#fff;padding:7px 12px;margin:14px 0 8px;font-size:13px;border-radius:3px}.bg{font-weight:700;margin:10px 0 6px;color:var(--t)}.bg small{font-weight:400;color:var(--mut)}.bs{display:flex;justify-content:space-between;background:var(--lb);border:1px solid var(--bd);padding:8px 12px;font-weight:700;margin:8px 0;border-radius:3px}.bs.tot{background:var(--n);color:#fff;border-color:var(--n)}.bl{font-size:12px;color:var(--mut);line-height:1.6;margin:8px 0}.bi input[type=date]{text-align:left}
 .bi .bk{flex:2;padding:9px 12px;background:var(--lb);border:1px solid var(--bd);border-left:4px solid var(--t);border-radius:3px;font-weight:600}
 .bi input{flex:1;text-align:right;font-variant-numeric:tabular-nums}
+.bi input[readonly]{background:var(--lb);cursor:not-allowed}
 .ld{opacity:.6;padding:20px;text-align:center}
 @media(max-width:600px){.fg{grid-template-columns:1fr 1fr}.bi{flex-wrap:wrap}.bi .bk{flex:1 1 100%}}
 </style></head><body>
@@ -81,7 +82,7 @@ return`<tr><td>${esc(x.nama)}</td><td>${esc(x.tujuan)}</td><td>${tg(x.tb)}</td><
 /* form */
 const LUMP=['Transportasi Lokal','Konsumsi','Cuci Pakaian'],TKT=['Tiket Pergi','Tiket Pulang'];
 const num=i=>+$(i).value.replace(/\D/g,'')||0,fm=n=>n?n.toLocaleString('id-ID'):'';
-const money=(id,l)=>`<div class="bi"><div class="bk">${l}</div><input id="${id}" inputmode="numeric" placeholder="Nominal (Rp)" oninput="this.value=fm(+this.value.replace(/\\D/g,''));calc()"></div>`;
+const money=(id,l)=>`<div class="bi"><div class="bk">${l}</div><input id="${id}" inputmode="numeric" ${id=='l1'||id=='inap'?'readonly tabindex="-1" placeholder="Otomatis"':'placeholder="Nominal (Rp)"'} oninput="this.value=fm(+this.value.replace(/\\D/g,''));calc()"></div>`;
 function form(){const inp=(id,l,t='text')=>`<div><label>${l}</label><input id="${id}" type="${t}"></div>`,sel=(id,l,o)=>`<div><label>${l}</label><select id="${id}">${o}</select></div>`;
 $('buat').innerHTML=`<div class="card"><h3>${editId?'Edit':'Form'} SPPD & Nota Dinas</h3><div class="row">${sel('unit','Unit',opt(units(),'-- Pilih Unit --'))}${sel('team','Team',opt([],'-- Pilih unit dulu --'))}</div>
 <div class="row">${sel('nama','Nama Pemohon',opt([],'-- Pilih unit & team dulu --'))}</div>
@@ -105,7 +106,7 @@ try{const r=editId?await call('update',editId,p):await call('submit',p);editId=n
 msg('Nota Dinas dan SPPD Berhasil diajukan',`Screenshot tampilan ini dan kirimkan ke pejabat terkait.<br><br>Nama Pemohon: <b>${esc(r.nama)}</b><br>Tanggal Berangkat: <b>${tg(r.tgl)}</b><br>Total Biaya SPPD: <b>${rp(r.total)}</b><br>Tujuan: <b>${esc(r.tujuan)}</b><br>Lama Perjalanan: <b>${r.lama} hari</b>`)}catch(e){b.disabled=false;b.textContent='Simpan';fail(e)}}
 async function edit(id){try{const p=await call('get',id);editId=id;form();tab('buat');
 $('unit').value=p.unit;$('unit').onchange();$('team').value=p.team;names();$('wil').value=p.wilayah;$('wil').onchange();KEYS.forEach(k=>$(k).value=p[k]);$('unit').disabled=$('team').disabled=$('nama').disabled=true;
-p.rincian.lump.forEach((x,i)=>$('l'+i).value=fm(x.jumlah));p.rincian.tiket.forEach((x,i)=>$('t'+i).value=fm(x.jumlah));$('inap').value=fm(p.rincian.inap[0].jumlah);calc()}catch(e){fail(e)}}
+p.rincian.lump.forEach((x,i)=>$('l'+i).value=fm(x.jumlah));p.rincian.tiket.forEach((x,i)=>$('t'+i).value=fm(x.jumlah));$('inap').value=fm(p.rincian.inap[0].jumlah);auto()}catch(e){fail(e)}}
 /* preview, approve, download */
 function pv(id){cur=L.find(x=>x.id==id);op('ovP');$('bA').style.display=usr&&usr.level==cur.lv+1?'':'none';show('SP')}
 function show(k){$('fr').srcdoc='<p>Memuat...</p>';call('preview',cur.id,k).then(h=>$('fr').srcdoc=h).catch(fail)}
